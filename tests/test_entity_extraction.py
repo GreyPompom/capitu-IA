@@ -11,6 +11,11 @@ class EntityExtractionTests(unittest.TestCase):
         result = extract_entities("Estou tentando achar A Vida Invisível de Eurídice Gusmão.", Intent.SEARCH_TITLE)
 
         self.assertEqual(result.entities.title, "A Vida Invisível de Eurídice Gusmão")
+
+    def test_isolated_title_is_accepted_from_the_main_search_field(self) -> None:
+        result = extract_entities("Dom Casmurro", Intent.SEARCH_TITLE)
+
+        self.assertEqual(result.entities.title, "Dom Casmurro")
         self.assertFalse(result.needs_clarification)
 
     def test_quoted_title_is_preserved(self) -> None:
@@ -32,6 +37,19 @@ class EntityExtractionTests(unittest.TestCase):
 
         self.assertEqual(result.entities.author, "machado de assis")
         self.assertFalse(result.needs_clarification)
+
+    def test_menu_prompts_and_author_prepositions_extract_only_the_entity(self) -> None:
+        title = extract_entities("Buscar pelo título: Dom Casmurro", Intent.SEARCH_TITLE)
+        author_from_menu = extract_entities("Obras do autor: Machado de Assis", Intent.SEARCH_AUTHOR_WORKS)
+        author_with_por = extract_entities("Livros por Machado de Assis", Intent.SEARCH_AUTHOR_WORKS)
+        author_with_pelo = extract_entities("Obras pelo autor Clarice Lispector", Intent.SEARCH_AUTHOR_WORKS)
+        subject = extract_entities("Explorar assunto: ficção científica", Intent.SEARCH_SUBJECT)
+
+        self.assertEqual(title.entities.title, "Dom Casmurro")
+        self.assertEqual(author_from_menu.entities.author, "Machado de Assis")
+        self.assertEqual(author_with_por.entities.author, "Machado de Assis")
+        self.assertEqual(author_with_pelo.entities.author, "Clarice Lispector")
+        self.assertEqual(subject.entities.subject, "ficção científica")
 
     def test_author_list_is_not_confused_with_title_author_question(self) -> None:
         author_result = extract_entities("Mostre livros da Clarice Lispector", Intent.SEARCH_AUTHOR_WORKS)

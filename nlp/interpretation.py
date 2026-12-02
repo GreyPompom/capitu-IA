@@ -48,6 +48,24 @@ def interpret_message(
             extraction,
         )
 
+    # O campo principal também aceita o título digitado diretamente. A
+    # extração só devolve o texto integral aqui quando ele tem formato nominal
+    # de obra; perguntas e comandos continuam submetidos ao TF-IDF/política.
+    bare_title = extract_entities(message, Intent.SEARCH_TITLE)
+    if bare_title.entities.title == " ".join(message.strip().split()):
+        top = next((candidate for candidate in candidates if candidate.intent is Intent.SEARCH_TITLE), None)
+        return InterpretedMessage(
+            IntentInterpretation(
+                decision=IntentDecision.ACCEPTED,
+                intent=Intent.SEARCH_TITLE,
+                similarity_score=top.similarity_score if top else None,
+                margin=None,
+                candidates=candidates,
+                entities=bare_title.entities,
+            ),
+            bare_title,
+        )
+
     if policy_result.decision is IntentDecision.ACCEPTED and policy_result.intent is not None:
         extraction = extract_entities(message, policy_result.intent)
         return InterpretedMessage(
@@ -63,6 +81,8 @@ def _high_precision_intent(normalized: str) -> Intent | None:
     if re.search(r"\b(?:quem\s+escreveu|quem\s+e\s+o\s+autor|qual\s+(?:e\s+)?(?:o\s+)?autor|isbns?|editora|descricao|resumo|detalhes|quantas\s+edicoes|de\s+que\s+ano|todas?\s+as\s+informacoes|todos?\s+os\s+dados|tudo\s+sobre|quero\s+saber\s+mais\s+sobre)\b", normalized):
         return Intent.BOOK_DETAILS
     if re.search(r"\b(?:obras|livros)\s+(?:publicadas|assinadas)\s+por\b", normalized):
+        return Intent.SEARCH_AUTHOR_WORKS
+    if re.search(r"\b(?:obras|livros)\s+(?:por|pelo\s+autor)\b", normalized):
         return Intent.SEARCH_AUTHOR_WORKS
     if re.search(r"\b(?:obras|titulos|publicacoes|bibliografia)\s+(?:do|da|de)\s+\S", normalized):
         return Intent.SEARCH_AUTHOR_WORKS
