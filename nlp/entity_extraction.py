@@ -19,6 +19,9 @@ ISBN_PATTERN = re.compile(r"\b(?:ISBN(?:-1[03])?\s*[:#]?\s*)?(?P<isbn>97[89][\d\
 
 AUTHOR_PATTERNS = (
     r"\b(?:liste|listar|mostre|mostrar|quero|queria|me\s+liste)\s+(?:as\s+)?(?:obras|livros|titulos|publicacoes)\s+(?:de|do|da)\s+(?P<entity>.+?)(?:[.;?!]|$)",
+    r"\b(?:obras|livros)\s+do\s+autor\s*:\s*(?P<entity>.+?)(?:[.;?!]|$)",
+    r"\b(?:obras|livros)\s+por\s+(?P<entity>.+?)(?:[.;?!]|$)",
+    r"\b(?:obras|livros)\s+pelo\s+autor\s+(?P<entity>.+?)(?:[.;?!]|$)",
     r"\blivros\s+(?P<entity>.+?)\s+escreveu\b",
     r"\busando\s+(?P<entity>.+?)\s+como\s+autora?\b",
     r"\btitulos\s+que\s+tenham\s+(?P<entity>.+?)\s+como\s+autor\b",
@@ -47,6 +50,7 @@ AUTHOR_PATTERNS = (
 )
 
 SUBJECT_PATTERNS = (
+    r"\b(?:explorar|buscar)\s+assunto\s*:\s*(?P<entity>.+?)(?:[?.!;]|$)",
     r"\b(?:alguma\s+)?leitura\s+a\s+respeito\s+de\s+(?P<entity>.+?)(?:[?.!;]|$)",
     r"\bpesquisa\s+sobre\s+(?P<entity>.+?)(?:,\s+preciso|[?.!;]|$)",
     r"\buse\s+(?P<entity>.+?)\s+como\s+assunto\b",
@@ -76,6 +80,7 @@ SUBJECT_PATTERNS = (
 )
 
 TITLE_PATTERNS = (
+    r"\bbuscar\s+pelo\s+titulo\s*:\s*(?P<entity>.+?)(?:[?,.!;]|$)",
     r"\bestou\s+atras\s+de\s+um\s+livro\s+chamado\s+(?P<entity>.+?)(?:[?,.!;]|$)",
     r"\bbusca\s+pra\s+mim\s+(?P<entity>.+?)(?:[?,.!;]|$)",
     r"\bvoce\s+acha\s+(?P<entity>.+?)(?:[?,.!;]|$)",
@@ -159,6 +164,8 @@ def extract_entities(message: str, intent: Intent) -> EntityExtraction:
 
     if intent is Intent.SEARCH_TITLE:
         title = quotes[0] if quotes else _find_entity(original, normalized, offsets, TITLE_PATTERNS)
+        if title is None and _looks_like_bare_title(original):
+            title = original
     elif intent is Intent.SEARCH_AUTHOR_WORKS:
         author = _find_entity(original, normalized, offsets, AUTHOR_PATTERNS)
         if _is_generic_author(author):
@@ -256,6 +263,43 @@ def _subject_fallback(original: str) -> str | None:
     cleaned = re.sub(r"^(?:quero|mostre|busca|procure|pesquise|tem|ha|há|preciso de|queria ler)\s+(?:livros|obras|leituras|referencias)?\s*", "", original, flags=re.IGNORECASE)
     cleaned = _clean_entity(cleaned)
     return cleaned or None
+
+
+def _looks_like_bare_title(original: str) -> bool:
+    """Reconhece títulos digitados isoladamente, sem confundir perguntas comuns.
+
+    O campo principal da interface convida a buscar por título. Portanto, uma
+    obra escrita como ``Dom Casmurro`` deve ser utilizável sem repetir um
+    comando. A regra exige formato nominal (caixa de título ou número) e
+    rejeita interrogativos, verbos de comando e termos genéricos de assunto.
+    """
+
+    if original.rstrip().endswith(("?", "!")):
+        return False
+
+    normalized, _ = _normalize_for_matching(original)
+    words = normalized.split()
+    if not 1 <= len(words) <= 8:
+        return False
+
+    non_title_words = {
+        "qual", "quem", "quando", "onde", "como", "porque", "por", "que",
+        "quero", "queria", "busque", "buscar", "procure", "procura", "mostre",
+        "liste", "livro", "livros", "obra", "obras", "titulo", "titulos",
+        "autor", "autora", "assunto", "tema", "resumo", "detalhes",
+    }
+    if any(word in non_title_words for word in words):
+        return False
+
+    generic_subjects = {"romance", "fantasia", "poesia", "ficcao", "historia", "biografia"}
+    if len(words) == 1 and words[0] in generic_subjects:
+        return False
+
+    if original.strip().isdigit():
+        return True
+
+    title_words = re.findall(r"[A-Za-zÀ-ÖØ-öø-ÿ0-9]+", original)
+    return bool(title_words) and all(word[0].isupper() or word.isdigit() for word in title_words)
 
 
 def _contains_composite_filter(normalized: str) -> bool:

@@ -20,6 +20,13 @@ def test_card_uses_selection_for_ambiguous_results_and_details_otherwise() -> No
     assert ': `Detalhes de “${title}”`' in CHAT_JS
 
 
+def test_sidebar_prompts_have_backend_regression_coverage() -> None:
+    assert 'titulo: "Buscar pelo título: "' in CHAT_JS
+    assert 'autor: "Obras do autor: "' in CHAT_JS
+    assert 'assunto: "Explorar assunto: "' in CHAT_JS
+    assert 'detalhes: "Consultar detalhes do livro: "' in CHAT_JS
+
+
 def test_http_and_network_failures_have_distinct_messages() -> None:
     assert "class ChatHttpError" in CHAT_JS
     assert "O servidor não aceitou esta solicitação" in CHAT_JS

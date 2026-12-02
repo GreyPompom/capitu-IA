@@ -26,7 +26,7 @@ from nlp.preprocessing import normalize_text
 OUT_OF_SCOPE_PATTERNS = (
     r"\bemprest", r"\brenov", r"\breserv", r"\bmulta\b", r"\bacervo\b",
     r"\bestante\b", r"\bcompr", r"\bpag", r"\bprevisao do tempo\b",
-    r"\bcapital do brasil\b", r"\bquanto e\b", r"\btraduza\b",
+    r"\b(?:qual e a )?capital (?:do|da)\b", r"\bquanto e\b", r"\btraduza\b",
     r"\bhistorico de leitura\b", r"\bbiografia completa\b",
     r"\bcapitulo por capitulo\b",
 )

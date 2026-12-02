@@ -66,6 +66,27 @@ def test_title_search_runs_full_controlled_pipeline() -> None:
     assert "Open Library" in response.text
 
 
+def test_isolated_title_runs_a_title_search_from_the_main_field() -> None:
+    service, catalog = make_service()
+
+    response = service.handle(ChatRequest(message="Dom Casmurro"))
+
+    assert response.intent is Intent.SEARCH_TITLE
+    assert response.state is ConversationState.ANSWERED
+    assert catalog.calls == [("title", "Dom Casmurro")]
+
+
+def test_general_knowledge_question_is_out_of_scope_instead_of_asking_for_a_title() -> None:
+    service, catalog = make_service()
+
+    response = service.handle(ChatRequest(message="Qual é a capital da França?"))
+
+    assert response.state is ConversationState.OUT_OF_SCOPE
+    assert response.intent is None
+    assert catalog.calls == []
+    assert "fora do escopo" in response.text
+
+
 def test_author_search_is_not_treated_as_author_biography() -> None:
     service, catalog = make_service()
 
@@ -124,6 +145,28 @@ def test_author_list_command_uses_only_the_author_name() -> None:
     assert response.intent is Intent.SEARCH_AUTHOR_WORKS
     assert response.state is ConversationState.ANSWERED
     assert catalog.calls == [("author", "machado de assis")]
+
+
+@pytest.mark.parametrize(
+    ("message", "expected_intent", "expected_call"),
+    [
+        ("Buscar pelo título: Dom Casmurro", Intent.SEARCH_TITLE, ("title", "Dom Casmurro")),
+        ("Obras do autor: Machado de Assis", Intent.SEARCH_AUTHOR_WORKS, ("author", "Machado de Assis")),
+        ("Explorar assunto: ficção científica", Intent.SEARCH_SUBJECT, ("subject", "ficção científica")),
+        ("Livros por Machado de Assis", Intent.SEARCH_AUTHOR_WORKS, ("author", "Machado de Assis")),
+        ("Obras por Clarice Lispector", Intent.SEARCH_AUTHOR_WORKS, ("author", "Clarice Lispector")),
+        ("Livros pelo autor George Orwell", Intent.SEARCH_AUTHOR_WORKS, ("author", "George Orwell")),
+        ("Buscar pelo título Dom Casmurro", Intent.SEARCH_TITLE, ("title", "Dom Casmurro")),
+    ],
+)
+def test_menu_and_preposition_regressions_use_exact_catalog_parameter(message, expected_intent, expected_call) -> None:
+    service, catalog = make_service()
+
+    response = service.handle(ChatRequest(message=message))
+
+    assert response.intent is expected_intent
+    assert response.state is ConversationState.ANSWERED
+    assert catalog.calls == [expected_call]
 
 
 def test_subject_search_runs_with_extracted_subject() -> None:
